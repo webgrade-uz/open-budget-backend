@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OpenBudget Admin</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0b0f1a;
+      --surface: #131929;
+      --surface2: #1a2236;
+      --border: #1f2d45;
+      --text: #e2e8f0;
+      --muted: #64748b;
+      --green: #22c55e;
+      --green-dim: rgba(34,197,94,0.12);
+      --green-border: rgba(34,197,94,0.25);
+      --sidebar-w: 240px;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+    }
+
+    /* ── SIDEBAR ── */
+    .sidebar {
+      width: var(--sidebar-w);
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      position: fixed;
+      top: 0; left: 0; bottom: 0;
+      z-index: 100;
+      transition: transform 0.25s;
+    }
+
+    .sidebar-logo {
+      padding: 20px 20px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .sidebar-logo .logo-text {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--green);
+      letter-spacing: -0.3px;
+    }
+    .sidebar-logo .logo-sub {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .sidebar-nav {
+      flex: 1;
+      padding: 12px 8px;
+      overflow-y: auto;
+    }
+
+    .nav-section {
+      margin-bottom: 20px;
+    }
+    .nav-section-label {
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      padding: 0 12px;
+      margin-bottom: 6px;
+    }
+
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 13.5px;
+      color: #94a3b8;
+      transition: all 0.15s;
+      user-select: none;
+      border: none;
+      background: none;
+      width: 100%;
+      text-align: left;
+    }
+    .nav-item:hover { background: var(--surface2); color: var(--text); }
+    .nav-item.active {
+      background: var(--green-dim);
+      color: var(--green);
+      font-weight: 600;
+    }
+    .nav-item .icon {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+      opacity: 0.8;
+    }
+    .nav-item.active .icon { opacity: 1; }
+
+    .sidebar-footer {
+      padding: 12px 8px;
+      border-top: 1px solid var(--border);
+    }
+    .user-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 12px;
+      border-radius: 8px;
+    }
+    .user-avatar {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: var(--green-dim);
+      border: 1px solid var(--green-border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--green);
+      flex-shrink: 0;
+    }
+    .user-name { font-size: 13px; font-weight: 500; }
+    .user-role { font-size: 11px; color: var(--muted); }
+    .logout-btn {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 12px;
+      color: #ef4444;
+      transition: all 0.15s;
+      border: 1px solid rgba(239,68,68,0.2);
+      background: none;
+      width: 100%;
+      margin-top: 6px;
+    }
+    .logout-btn:hover { background: rgba(239,68,68,0.08); }
+    .logout-btn .icon { width: 13px; height: 13px; }
+
+    /* ── MAIN ── */
+    .main {
+      margin-left: var(--sidebar-w);
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+
+    .topbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 28px;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+    .topbar-title { font-size: 15px; font-weight: 600; }
+    .topbar-right { display: flex; align-items: center; gap: 10px; }
+    .status-dot {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--green);
+    }
+    .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); animation: pulse 2s infinite; }
+    @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+    .content { padding: 28px; flex: 1; }
+
+    /* ── PAGES ── */
+    .page { display: none; }
+    .page.active { display: block; }
+
+    /* ── CARDS ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      margin-bottom: 20px;
+    }
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .card-title { font-size: 14px; font-weight: 600; color: var(--text); }
+    .card-desc { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+    /* ── FORM ── */
+    .fields-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    .fields-grid .full { grid-column: 1 / -1; }
+    @media (max-width: 640px) { .fields-grid { grid-template-columns: 1fr; } }
+
+    .form-group { display: flex; flex-direction: column; gap: 6px; }
+    label { font-size: 12px; font-weight: 500; color: #94a3b8; }
+    input, select, textarea {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 12px;
+      color: var(--text);
+      font-size: 13.5px;
+      outline: none;
+      transition: border-color 0.15s;
+      font-family: inherit;
+    }
+    input:focus, select:focus, textarea:focus { border-color: var(--green); }
+    textarea { resize: vertical; min-height: 80px; }
+
+    .input-prefix {
+      position: relative;
+    }
+    .input-prefix span {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--muted);
+      font-size: 13px;
+      pointer-events: none;
+    }
+    .input-prefix input { padding-left: 60px; }
+
+    .btn-save {
+      background: var(--green);
+      color: #000;
+      border: none;
+      border-radius: 8px;
+      padding: 9px 22px;
+      font-size: 13.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, opacity 0.15s;
+    }
+    .btn-save:hover { background: #16a34a; }
+    .btn-save:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    /* ── LOGIN ── */
+    .login-wrapper {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      width: 100%;
+      padding: 24px;
+      background: var(--bg);
+    }
+    .login-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 40px;
+      width: 100%;
+      max-width: 380px;
+    }
+    .login-logo { font-size: 20px; font-weight: 700; color: var(--green); margin-bottom: 4px; }
+    .login-sub { font-size: 13px; color: var(--muted); margin-bottom: 28px; }
+    .btn-login {
+      width: 100%;
+      background: var(--green);
+      color: #000;
+      border: none;
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 6px;
+      transition: background 0.15s;
+    }
+    .btn-login:hover { background: #16a34a; }
+    .btn-login:disabled { opacity: 0.5; cursor: not-allowed; }
+    .err-box {
+      background: rgba(239,68,68,0.1);
+      border: 1px solid rgba(239,68,68,0.3);
+      color: #fca5a5;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 13px;
+      margin-top: 12px;
+      display: none;
+    }
+
+    /* ── TOAST ── */
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: #14532d;
+      border: 1px solid var(--green);
+      color: #86efac;
+      padding: 11px 18px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      opacity: 0;
+      transform: translateY(6px);
+      transition: all 0.25s;
+      pointer-events: none;
+      z-index: 999;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    .toast.err { background: #7f1d1d; border-color: #991b1b; color: #fca5a5; }
+
+    /* ── TABLE ── */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    thead th {
+      text-align: left;
+      padding: 10px 14px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      border-bottom: 1px solid var(--border);
+    }
+    tbody tr { border-bottom: 1px solid var(--border); transition: background 0.1s; }
+    tbody tr:last-child { border-bottom: none; }
+    tbody tr:hover { background: var(--surface2); }
+    tbody td { padding: 10px 14px; color: var(--text); vertical-align: middle; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .badge-ok { background: rgba(34,197,94,0.15); color: #4ade80; }
+    .badge-fail { background: rgba(239,68,68,0.12); color: #f87171; }
+
+    .summary-row {
+      display: flex;
+      gap: 16px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+    .summary-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 22px;
+      flex: 1;
+      min-width: 160px;
+    }
+    .summary-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 6px; }
+    .summary-value { font-size: 22px; font-weight: 700; color: var(--text); }
+    .summary-value.green { color: var(--green); }
+
+    .pagination {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 14px 0 0;
+      justify-content: flex-end;
+    }
+    .page-btn {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 6px;
+      padding: 5px 12px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .page-btn:hover { background: var(--border); }
+    .page-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    .page-info { font-size: 12px; color: var(--muted); }
+
+    /* ── MOBILE TOGGLE ── */
+    .menu-toggle {
+      display: none;
+      background: none;
+      border: none;
+      color: var(--text);
+      cursor: pointer;
+      padding: 4px;
+    }
+    @media (max-width: 768px) {
+      .sidebar { transform: translateX(-100%); }
+      .sidebar.open { transform: translateX(0); }
+      .main { margin-left: 0; }
+      .menu-toggle { display: block; }
+      .overlay {
+        display: none;
+        position: fixed;
+        inset: 0;
+        background: rgba(0,0,0,0.5);
+        z-index: 99;
+      }
+      .overlay.show { display: block; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ══════════════ LOGIN ══════════════ -->
+<div id="loginPage" class="login-wrapper">
+  <div class="login-card">
+    <div class="login-logo">OpenBudget</div>
+    <div class="login-sub">Admin boshqaruv paneli</div>
+    <div class="form-group" style="margin-bottom:14px">
+      <label>Login</label>
+      <input type="text" id="loginUsername" placeholder="admin" autocomplete="username" />
+    </div>
+    <div class="form-group">
+      <label>Parol</label>
+      <input type="password" id="loginPassword" placeholder="••••••••" autocomplete="current-password" />
+    </div>
+    <button class="btn-login" id="loginBtn" onclick="doLogin()">Kirish</button>
+    <div class="err-box" id="loginError"></div>
+  </div>
+</div>
+
+<!-- ══════════════ APP ══════════════ -->
+<div id="appPage" style="display:none; width:100%; display:none;">
+
+  <div class="overlay" id="overlay" onclick="closeSidebar()"></div>
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-text">OpenBudget</div>
+      <div class="logo-sub">Admin Panel</div>
+    </div>
+
+    <nav class="sidebar-nav">
+      <div class="nav-section">
+        <div class="nav-section-label">Asosiy</div>
+        <button class="nav-item active" onclick="navigate('transactions', this)">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+          To'lovlar
+        </button>
+        <button class="nav-item" onclick="navigate('settings', this)">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/><path d="M4.93 4.93a10 10 0 0 0 0 14.14"/></svg>
+          Narxlar &amp; Sozlamalar
+        </button>
+      </div>
+
+      <div class="nav-section">
+        <div class="nav-section-label">Tizim</div>
+        <button class="nav-item" onclick="navigate('password', this)">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          Parol o'zgartirish
+        </button>
+      </div>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="user-info">
+        <div class="user-avatar" id="userAvatar">A</div>
+        <div>
+          <div class="user-name" id="sidebarUsername">admin</div>
+          <div class="user-role">Administrator</div>
+        </div>
+      </div>
+      <button class="logout-btn" onclick="doLogout()">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+        Chiqish
+      </button>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <div class="main">
+    <header class="topbar">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <button class="menu-toggle" onclick="toggleSidebar()">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        </button>
+        <span class="topbar-title" id="topbarTitle">Statistika</span>
+      </div>
+      <div class="topbar-right">
+        <div class="status-dot"><div class="dot"></div> Jonli</div>
+      </div>
+    </header>
+
+    <div class="content">
+
+      <!-- PAGE: TRANSACTIONS -->
+      <div class="page active" id="page-transactions">
+        <div class="summary-row" id="txSummary">
+          <div class="summary-card">
+            <div class="summary-label">Jami to'lovlar</div>
+            <div class="summary-value" id="txTotal">—</div>
+          </div>
+          <div class="summary-card">
+            <div class="summary-label">Jami summa</div>
+            <div class="summary-value green" id="txTotalAmount">—</div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">To'lovlar tarixi</div>
+              <div class="card-desc">Telegram kanaldan avtomatik yig'iladi</div>
+            </div>
+            <button class="btn-save" onclick="loadTransactions(1)">Yangilash</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Ism</th>
+                  <th>Karta</th>
+                  <th>Summa</th>
+                  <th>Holat</th>
+                  <th>Sana</th>
+                </tr>
+              </thead>
+              <tbody id="txTableBody">
+                <tr><td colspan="6" style="text-align:center;padding:30px;color:var(--muted)">Yuklanmoqda...</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="pagination" id="txPagination"></div>
+        </div>
+      </div>
+
+      <!-- PAGE: SETTINGS -->
+      <div class="page" id="page-settings">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Mukofot narxlari</div>
+              <div class="card-desc">Frontenda darhol aks etadi</div>
+            </div>
+            <button class="btn-save" onclick="saveSettings()">Saqlash</button>
+          </div>
+          <div class="fields-grid">
+            <div class="form-group">
+              <label>Ovoz narxi (so'm)</label>
+              <div class="input-prefix">
+                <span>so'm</span>
+                <input type="number" id="voteAmount" min="0" step="100" />
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Bonus miqdori (so'm)</label>
+              <div class="input-prefix">
+                <span>so'm</span>
+                <input type="number" id="bonusAmount" min="0" step="500" />
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Bonus uchun min. ovoz</label>
+              <input type="number" id="bonusMinVotes" min="1" />
+            </div>
+            <div class="form-group">
+              <label>Grand sovrin</label>
+              <input type="text" id="grandPrize" placeholder="iPhone 17" />
+            </div>
+            <div class="form-group full">
+              <label>Telegram link</label>
+              <input type="url" id="telegramLink" placeholder="https://t.me/..." />
+            </div>
+            <div class="form-group">
+              <label>Hero variant (1 yoki 2)</label>
+              <select id="heroVariant">
+                <option value="1">1 — "Ovoz bering — pul ishlab oling!"</option>
+                <option value="2">2 — "Har bitta ovoz uchun X so'm!"</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+
+
+      <!-- PAGE: PASSWORD -->
+      <div class="page" id="page-password">
+        <div class="card" style="max-width:440px;">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Parol o'zgartirish</div>
+              <div class="card-desc">Admin hisobi uchun</div>
+            </div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:14px;">
+            <div class="form-group">
+              <label>Joriy parol</label>
+              <input type="password" id="currentPassword" placeholder="••••••••" />
+            </div>
+            <div class="form-group">
+              <label>Yangi parol</label>
+              <input type="password" id="newPassword" placeholder="••••••••" />
+            </div>
+            <div class="form-group">
+              <label>Yangi parolni tasdiqlang</label>
+              <input type="password" id="confirmPassword" placeholder="••••••••" />
+            </div>
+            <button class="btn-save" onclick="changePassword()" style="align-self:flex-start;margin-top:4px;">Saqlash</button>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /content -->
+  </div><!-- /main -->
+
+</div><!-- /appPage -->
+
+<div class="toast" id="toast"></div>
+
+<script>
+  const API = '';
+  const PAGE_TITLES = {
+    settings: 'Narxlar & Sozlamalar',
+    transactions: "To'lovlar",
+    password: "Parol o'zgartirish",
+  };
+
+  function getToken() { return localStorage.getItem('ob_token'); }
+  function getUsername() { return localStorage.getItem('ob_user'); }
+
+  // ── AUTH ──
+  async function doLogin() {
+    const btn = document.getElementById('loginBtn');
+    const errEl = document.getElementById('loginError');
+    const username = document.getElementById('loginUsername').value.trim();
+    const password = document.getElementById('loginPassword').value;
+    if (!username || !password) { showErr('Login va parolni kiriting'); return; }
+    btn.disabled = true;
+    btn.textContent = 'Kirilmoqda...';
+    errEl.style.display = 'none';
+    try {
+      const res = await fetch(`${API}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || 'Noto\'g\'ri login yoki parol');
+      localStorage.setItem('ob_token', data.access_token);
+      localStorage.setItem('ob_user', username);
+      showApp();
+    } catch (e) {
+      showErr(e.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Kirish';
+    }
+  }
+
+  function showErr(msg) {
+    const el = document.getElementById('loginError');
+    el.textContent = msg;
+    el.style.display = 'block';
+  }
+
+  function doLogout() {
+    localStorage.removeItem('ob_token');
+    localStorage.removeItem('ob_user');
+    document.getElementById('appPage').style.display = 'none';
+    document.getElementById('loginPage').style.display = 'flex';
+  }
+
+  async function showApp() {
+    document.getElementById('loginPage').style.display = 'none';
+    document.getElementById('appPage').style.display = 'flex';
+    const u = getUsername() || 'admin';
+    document.getElementById('sidebarUsername').textContent = u;
+    document.getElementById('userAvatar').textContent = u[0].toUpperCase();
+    await Promise.all([loadSettings(), loadTransactions(1)]);
+  }
+
+  // ── TRANSACTIONS ──
+  let txCurrentPage = 1;
+
+  async function loadTransactions(page = 1) {
+    txCurrentPage = page;
+    const [txRes, sumRes] = await Promise.all([
+      apiFetch(`/api/admin/transactions?page=${page}`),
+      apiFetch('/api/admin/transactions/summary'),
+    ]);
+    if (txRes.status === 401) { doLogout(); return; }
+
+    const data = await txRes.json();
+    const summary = await sumRes.json();
+
+    document.getElementById('txTotal').textContent = summary.total.toLocaleString();
+    document.getElementById('txTotalAmount').textContent = Number(summary.totalAmount).toLocaleString('uz-UZ') + ' so\'m';
+
+    const tbody = document.getElementById('txTableBody');
+    if (!data.items.length) {
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:30px;color:var(--muted)">To\'lovlar topilmadi</td></tr>';
+    } else {
+      tbody.innerHTML = data.items.map(t => `
+        <tr>
+          <td style="color:var(--muted)">${t.id}</td>
+          <td>${escHtml(t.name || '—')}</td>
+          <td style="font-family:monospace">${escHtml(t.card || '—')}</td>
+          <td style="font-weight:600">${Number(t.amount).toLocaleString('uz-UZ')} so'm</td>
+          <td><span class="badge ${t.status === 'confirmed' ? 'badge-ok' : 'badge-fail'}">${t.status === 'confirmed' ? '✓ Tasdiqlangan' : '✗ Rad etilgan'}</span></td>
+          <td style="color:var(--muted);font-size:12px">${new Date(t.receivedAt).toLocaleString('uz-UZ')}</td>
+        </tr>
+      `).join('');
+    }
+
+    // Pagination
+    const pg = document.getElementById('txPagination');
+    if (data.pages <= 1) { pg.innerHTML = ''; return; }
+    pg.innerHTML = `
+      <button class="page-btn" onclick="loadTransactions(${page - 1})" ${page <= 1 ? 'disabled' : ''}>← Oldingi</button>
+      <span class="page-info">${page} / ${data.pages}</span>
+      <button class="page-btn" onclick="loadTransactions(${page + 1})" ${page >= data.pages ? 'disabled' : ''}>Keyingi →</button>
+    `;
+  }
+
+  function escHtml(str) {
+    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  // ── API ──
+  async function apiFetch(path, options = {}) {
+    return fetch(`${API}${path}`, {
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${getToken()}`,
+        ...(options.headers || {}),
+      },
+    });
+  }
+
+  async function loadSettings() {
+    const res = await apiFetch('/api/admin/settings');
+    if (res.status === 401) { doLogout(); return; }
+    const d = await res.json();
+    document.getElementById('voteAmount').value = d.voteAmount;
+    document.getElementById('bonusAmount').value = d.bonusAmount;
+    document.getElementById('bonusMinVotes').value = d.bonusMinVotes;
+    document.getElementById('grandPrize').value = d.grandPrize;
+    document.getElementById('telegramLink').value = d.telegramLink;
+    document.getElementById('heroVariant').value = d.heroVariant;
+  }
+
+  async function saveSettings() {
+    const btn = event.target;
+    btn.disabled = true; btn.textContent = 'Saqlanmoqda...';
+    try {
+      const res = await apiFetch('/api/admin/settings', {
+        method: 'PATCH',
+        body: JSON.stringify({
+          voteAmount: +document.getElementById('voteAmount').value,
+          bonusAmount: +document.getElementById('bonusAmount').value,
+          bonusMinVotes: +document.getElementById('bonusMinVotes').value,
+          grandPrize: document.getElementById('grandPrize').value,
+          telegramLink: document.getElementById('telegramLink').value,
+          heroVariant: +document.getElementById('heroVariant').value,
+        }),
+      });
+      if (!res.ok) throw new Error();
+      showToast('Sozlamalar saqlandi!');
+    } catch { showToast('Xatolik yuz berdi', true); }
+    finally { btn.disabled = false; btn.textContent = 'Saqlash'; }
+  }
+
+  async function changePassword() {
+    const current = document.getElementById('currentPassword').value;
+    const next = document.getElementById('newPassword').value;
+    const confirm = document.getElementById('confirmPassword').value;
+    if (!current || !next) { showToast('Barcha maydonlarni to\'ldiring', true); return; }
+    if (next !== confirm) { showToast('Yangi parollar mos kelmaydi', true); return; }
+    if (next.length < 6) { showToast('Parol kamida 6 ta belgi bo\'lishi kerak', true); return; }
+    const btn = event.target;
+    btn.disabled = true; btn.textContent = 'Saqlanmoqda...';
+    try {
+      const res = await apiFetch('/api/admin/password', {
+        method: 'PATCH',
+        body: JSON.stringify({ currentPassword: current, newPassword: next }),
+      });
+      if (!res.ok) {
+        const d = await res.json();
+        throw new Error(d.message || 'Xatolik');
+      }
+      showToast('Parol o\'zgartirildi!');
+      document.getElementById('currentPassword').value = '';
+      document.getElementById('newPassword').value = '';
+      document.getElementById('confirmPassword').value = '';
+    } catch (e) { showToast(e.message, true); }
+    finally { btn.disabled = false; btn.textContent = 'Saqlash'; }
+  }
+
+  // ── NAVIGATION ──
+  function navigate(pageId, navEl) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+    document.getElementById('page-' + pageId).classList.add('active');
+    navEl.classList.add('active');
+    document.getElementById('topbarTitle').textContent = PAGE_TITLES[pageId] || pageId;
+    closeSidebar();
+    if (pageId === 'transactions') loadTransactions(1);
+  }
+
+  // ── SIDEBAR (mobile) ──
+  function toggleSidebar() {
+    document.getElementById('sidebar').classList.toggle('open');
+    document.getElementById('overlay').classList.toggle('show');
+  }
+  function closeSidebar() {
+    document.getElementById('sidebar').classList.remove('open');
+    document.getElementById('overlay').classList.remove('show');
+  }
+
+  // ── TOAST ──
+  function showToast(msg, isErr = false) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.className = 'toast' + (isErr ? ' err' : '');
+    el.classList.add('show');
+    setTimeout(() => el.classList.remove('show'), 3000);
+  }
+
+  // Enter key login
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && document.getElementById('loginPage').style.display !== 'none') doLogin();
+  });
+
+  // Auto-login
+  if (getToken()) showApp();
+</script>
+</body>
+</html>

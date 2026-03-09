@@ -1,0 +1,48 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Settings {
+  id            Int      @id @default(1)
+  voteAmount    Int      @default(5000)
+  bonusAmount   Int      @default(25000)
+  bonusMinVotes Int      @default(10)
+  grandPrize    String   @default("iPhone 17")
+  telegramLink  String   @default("https://t.me/ncrmdbbot")
+  heroVariant   Int      @default(1)
+  updatedAt     DateTime @updatedAt
+}
+
+model Stats {
+  id                Int      @id @default(1)
+  votesCount        Int      @default(24817)
+  totalPaid         BigInt   @default(117350000)
+  participantsCount Int      @default(9243)
+  successRate       Int      @default(97)
+  updatedAt         DateTime @updatedAt
+}
+
+model Admin {
+  id           Int      @id @default(autoincrement())
+  username     String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+}
+
+model Transaction {
+  id             Int      @id @default(autoincrement())
+  messageId      Int      @unique
+  channelId      String
+  telegramUserId String?
+  name           String
+  card           String
+  amount         BigInt
+  status         String   @default("confirmed")
+  rawText        String
+  receivedAt     DateTime @default(now())
+}

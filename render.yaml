@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: openbudget-backend
+    runtime: node
+    buildCommand: npm install && npm run build
+    startCommand: npx prisma migrate deploy && npm start
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: TELEGRAM_WATCHER_TOKEN
+        sync: false
+      - key: TELEGRAM_REG_TOKEN
+        sync: false
+      - key: TELEGRAM_CHANNEL_ID
+        sync: false
+      - key: PORT
+        value: 3000
