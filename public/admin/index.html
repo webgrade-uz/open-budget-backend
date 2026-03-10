@@ -688,7 +688,7 @@
     const u = getUsername() || 'admin';
     document.getElementById('sidebarUsername').textContent = u;
     document.getElementById('userAvatar').textContent = u[0].toUpperCase();
-    await Promise.all([loadSettings(), loadTransactions(1)]);
+    await loadSettings();
   }
 
   // ── TRANSACTIONS ──
